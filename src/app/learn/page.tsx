@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Lang } from "@/content/types";
-import { FINAL_ID, FINAL_PASS, LESSONS } from "@/content";
+import { EXAM_PASS, FINAL_ID, FINAL_PASS, LESSONS, examId } from "@/content";
 import { LEVELS } from "@/content/levels";
 import { Owl, Ornament } from "@/components/Brand";
 import { UI } from "@/lib/i18n";
@@ -27,7 +27,6 @@ export default function Learn() {
   const doneCount = LESSONS.filter((l) => prog[l.id]).length;
   const firstOpen = LESSONS.findIndex((l) => !prog[l.id]);
   const final = prog[FINAL_ID];
-  const allDone = doneCount === LESSONS.length;
 
   const switchLang = (l: Lang) => {
     storeLang(l);
@@ -79,57 +78,53 @@ export default function Learn() {
               {LESSONS.filter((l) => l.level === lv.id).map((l) => {
                 const i = LESSONS.indexOf(l);
                 const r = prog[l.id];
-                const open = r || i === firstOpen;
-                const body = (
-                  <>
-                    <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-3xl" style={{ background: `${lv.color}1a` }}>
-                      {open ? l.icon : "🔒"}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-bold leading-snug">{l.title[lang]}</span>
-                      {r && <span className="text-sm text-muted">{"⭐".repeat(r.score)}{"☆".repeat(r.total - r.score)}</span>}
-                    </span>
-                    {r ? <span className="text-2xl">✅</span> : open && <span className="rounded-full bg-gold px-3 py-2 font-bold">▶</span>}
-                  </>
-                );
                 return (
                   <li key={l.id}>
-                    {open ? (
-                      <Link
-                        href={`/lesson/${l.id}`}
-                        className={`flex min-h-20 items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ${i === firstOpen ? "ring-4 ring-gold" : ""}`}
-                      >
-                        {body}
-                      </Link>
-                    ) : (
-                      <div className="flex min-h-20 items-center gap-3 rounded-2xl bg-white/60 p-3 text-muted" aria-disabled title={UI.locked[lang]}>
-                        {body}
-                      </div>
-                    )}
+                    {/* All lessons are open; the next unwatched one is only highlighted as a suggestion. */}
+                    <Link
+                      href={`/lesson/${l.id}`}
+                      className={`flex min-h-20 items-center gap-3 rounded-2xl bg-white p-3 shadow-sm ${i === firstOpen ? "ring-4 ring-gold" : ""}`}
+                    >
+                      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-3xl" style={{ background: `${lv.color}1a` }}>
+                        {l.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-bold leading-snug">{l.title[lang]}</span>
+                        {r && <span className="text-sm text-muted">{"⭐".repeat(r.score)}{"☆".repeat(r.total - r.score)}</span>}
+                      </span>
+                      {r ? <span className="text-2xl">✅</span> : <span className="rounded-full bg-gold px-3 py-2 font-bold">▶</span>}
+                    </Link>
                   </li>
                 );
               })}
+              <li>
+                <Link
+                  href={`/exam/${lv.id}`}
+                  className="flex min-h-16 items-center gap-3 rounded-2xl border-2 border-dashed bg-white/70 p-3"
+                  style={{ borderColor: lv.color }}
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl">📝</span>
+                  <span className="min-w-0 flex-1 font-bold" style={{ color: lv.color }}>{UI.topicExam[lang]}</span>
+                  {prog[examId(lv.id)] ? (
+                    <span className="font-bold">
+                      {prog[examId(lv.id)].score}/{prog[examId(lv.id)].total} {prog[examId(lv.id)].score >= EXAM_PASS ? "🏅" : ""}
+                    </span>
+                  ) : (
+                    <span className="font-bold" style={{ color: lv.color }}>▶</span>
+                  )}
+                </Link>
+              </li>
             </ol>
           </section>
         ))}
 
         <section>
-          {allDone ? (
-            <Link href={final && final.score >= FINAL_PASS ? "/certificate" : "/final"} className="flex min-h-24 items-center gap-4 rounded-2xl bg-gold p-4 shadow">
-              <span className="text-5xl">🎓</span>
-              <span className="flex-1 text-xl font-extrabold">
-                {final && final.score >= FINAL_PASS ? UI.certificate[lang] : UI.final[lang]}
-              </span>
-            </Link>
-          ) : (
-            <div className="flex min-h-24 items-center gap-4 rounded-2xl bg-white/60 p-4 text-muted">
-              <span className="text-5xl grayscale">🎓</span>
-              <span>
-                <span className="block text-xl font-extrabold">{UI.final[lang]}</span>
-                {UI.finalLocked[lang]}
-              </span>
-            </div>
-          )}
+          <Link href={final && final.score >= FINAL_PASS ? "/certificate" : "/final"} className="flex min-h-24 items-center gap-4 rounded-2xl bg-gold p-4 shadow">
+            <span className="text-5xl">🎓</span>
+            <span className="flex-1 text-xl font-extrabold">
+              {final && final.score >= FINAL_PASS ? UI.certificate[lang] : UI.final[lang]}
+            </span>
+          </Link>
         </section>
 
         <section className="rounded-2xl border-l-8 border-danger bg-white p-4">

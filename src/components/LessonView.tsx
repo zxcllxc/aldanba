@@ -10,7 +10,7 @@ import { Quiz } from "./Quiz";
 import { Owl } from "./Brand";
 import { UI } from "@/lib/i18n";
 import { useVoice } from "@/lib/voice";
-import { getProfile, getProgress, saveResult } from "@/lib/store";
+import { getProfile, saveResult } from "@/lib/store";
 
 type Phase = "intro" | "watch" | "quiz" | "result";
 
@@ -31,10 +31,8 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
   useEffect(() => {
     const p = getProfile();
     if (!p) return router.replace("/");
-    const prev = LESSONS[pos - 1];
-    if (prev && !getProgress()[prev.id]) return router.replace("/");
     setLang(p.lang);
-  }, [router, pos]);
+  }, [router]);
 
   // Narration drives the slideshow: when a line ends, show the next scene.
   useEffect(() => {

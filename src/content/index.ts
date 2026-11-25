@@ -18,3 +18,17 @@ export const FINAL_ID = "final";
 export const FINAL_PASS = 10; // of 14
 
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
+
+// Topic exams: one per level, stored in progress as "exam1".."exam6".
+export { EXAMS } from "./exams";
+export const EXAM_PASS = 4; // of 5
+export const examId = (level: number) => `exam${level}`;
+/** Number of questions for any result id (lesson, topic exam or final) — used to validate results. */
+export function questionCount(id: string): number | undefined {
+  if (id === FINAL_ID) return LESSONS.length;
+  const exam = /^exam(\d)$/.exec(id);
+  if (exam) return EXAMS[Number(exam[1])]?.length;
+  return lessonById(id)?.quiz.length;
+}
+
+import { EXAMS } from "./exams";

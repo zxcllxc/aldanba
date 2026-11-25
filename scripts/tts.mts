@@ -4,8 +4,8 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { LESSONS } from "../src/content";
-import { audioKey } from "../src/lib/audio-key";
+import { EXAMS, LESSONS } from "../src/content";
+import { AUDIO_VERSION, audioKey } from "../src/lib/audio-key";
 
 const run = promisify(execFile);
 const OUT = join(import.meta.dirname, "..", "public", "audio");
@@ -30,10 +30,11 @@ for (const lang of ["kk", "ru"] as const) {
       const voice = b.voice ?? "n";
       jobs.set(audioKey(lang, voice, b.say[lang]), { lang, voice, text: b.say[lang] });
     }
-    for (const q of [...l.quiz, l.final]) {
-      jobs.set(audioKey(lang, "n", q.q[lang]), { lang, voice: "n", text: q.q[lang] });
-      jobs.set(audioKey(lang, "n", q.explain[lang]), { lang, voice: "n", text: q.explain[lang] });
-    }
+  }
+  // Questions are read by the narrator: lesson quizzes, final test, topic exams.
+  for (const q of [...LESSONS.flatMap((l) => [...l.quiz, l.final]), ...Object.values(EXAMS).flat()]) {
+    jobs.set(audioKey(lang, "n", q.q[lang]), { lang, voice: "n", text: q.q[lang] });
+    jobs.set(audioKey(lang, "n", q.explain[lang]), { lang, voice: "n", text: q.explain[lang] });
   }
 }
 
@@ -42,11 +43,48 @@ const ok = (f: string) => existsSync(f) && statSync(f).size > 1024; // failed ru
 const todo = [...jobs].filter(([k]) => !ok(join(OUT, `${k}.mp3`)));
 console.log(`lines: ${jobs.size}, to generate: ${todo.length}`);
 
+// ElevenLabs (paid, best quality) when ELEVENLABS_API_KEY is set in .env.local; otherwise free edge-tts.
+// Voice IDs come from the ElevenLabs Voice Library: n = narrator (female), s = scammer (male), v = victim/relative.
+const ELEVEN = process.env.ELEVENLABS_API_KEY;
+const ELEVEN_MODEL = process.env.ELEVENLABS_MODEL || "eleven_v4";
+const ELEVEN_VOICES: Record<string, string | undefined> = {
+  n: process.env.ELEVENLABS_VOICE_N, s: process.env.ELEVENLABS_VOICE_S, v: process.env.ELEVENLABS_VOICE_V ?? process.env.ELEVENLABS_VOICE_N,
+};
+if (ELEVEN && todo.length) {
+  if (!AUDIO_VERSION) throw new Error("Set AUDIO_VERSION in src/lib/audio-key.ts (e.g. \"eleven|\") so the new voice gets new file names.");
+  if (!ELEVEN_VOICES.n || !ELEVEN_VOICES.s) throw new Error("Set ELEVENLABS_VOICE_N and ELEVENLABS_VOICE_S in .env.local");
+  // Check language support before spending any characters.
+  const models = (await (await fetch("https://api.elevenlabs.io/v1/models", { headers: { "xi-api-key": ELEVEN } })).json()) as { model_id: string; languages?: { language_id: string }[] }[];
+  const langs = models.find((m) => m.model_id === ELEVEN_MODEL)?.languages?.map((l) => l.language_id) ?? [];
+  for (const need of ["kk", "ru"]) if (!langs.some((l) => l.startsWith(need))) throw new Error(`${ELEVEN_MODEL} does not list language "${need}": ${langs.join(",")}`);
+  console.log(`engine: ElevenLabs ${ELEVEN_MODEL}, chars: ${todo.reduce((n, [, j]) => n + j.text.length, 0)}`);
+}
+
+async function eleven(j: Job, file: string) {
+  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVEN_VOICES[j.voice]}?output_format=mp3_44100_64`, {
+    method: "POST",
+    headers: { "xi-api-key": ELEVEN!, "content-type": "application/json" },
+    body: JSON.stringify({ text: j.text.trim(), model_id: ELEVEN_MODEL, language_code: j.lang }),
+  });
+  if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+}
+
 let failed = 0;
 async function worker() {
   while (todo.length) {
     const [key, j] = todo.shift()!;
     const file = join(OUT, `${key}.mp3`);
+    if (ELEVEN) {
+      try {
+        await eleven(j, file);
+        if (!ok(file)) throw new Error("empty audio");
+      } catch (e) {
+        failed++;
+        console.error("FAILED", key, j.text.slice(0, 40), (e as Error).message);
+      }
+      continue;
+    }
     for (let attempt = 1; attempt <= 3; attempt++) {
       // edge-tts sometimes returns no audio for --rate on some lines: later attempts drop rate/pitch
       const args = attempt === 1 ? VOICES[j.lang][j.voice] : VOICES[j.lang][j.voice].slice(0, 2);
@@ -78,7 +116,7 @@ async function worker() {
     }
   }
 }
-await Promise.all(Array.from({ length: 8 }, worker));
+await Promise.all(Array.from({ length: ELEVEN ? 4 : 8 }, worker)); // ElevenLabs plans allow few parallel requests
 
 // Remove audio for lines that no longer exist (text was edited).
 let removed = 0;

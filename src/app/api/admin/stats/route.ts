@@ -17,11 +17,11 @@ export async function GET(req: Request) {
   const sql = db();
 
   // One row per filtered participant with their progress; every report is grouped from it.
-  // A certificate counts only if all lessons are done too (a forged "final" alone is not enough).
+  // Lessons are open in any order, so the certificate = passing the final test.
   const pp = sql`select p.id, p.district, p.age_group, p.created_at,
-      coalesce(g.lessons, 0) as lessons, (coalesce(g.lessons, 0) >= ${N} and g.final >= ${FINAL_PASS}) as cert
+      coalesce(g.lessons, 0) as lessons, coalesce(g.final >= ${FINAL_PASS}, false) as cert
     from participants p left join (
-      select participant_id, count(*) filter (where lesson_id <> 'final') as lessons,
+      select participant_id, count(*) filter (where lesson_id like 'l%') as lessons,
              max(score) filter (where lesson_id = 'final') as final
       from progress group by participant_id) g on g.participant_id = p.id
     where (${district}::text is null or p.district = ${district})

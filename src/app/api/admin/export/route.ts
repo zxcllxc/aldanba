@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { deny, isAdmin } from "@/lib/admin";
 import { AGES, DISTRICTS } from "@/lib/i18n";
-import { FINAL_PASS, LESSONS } from "@/content";
+import { EXAMS, FINAL_PASS, LESSONS, examId } from "@/content";
+import { LEVELS } from "@/content/levels";
 
 const dName = Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name.ru]));
 const aName = Object.fromEntries(AGES.map((a) => [a.id, a.name.ru]));
@@ -18,13 +19,13 @@ export async function GET(req: Request) {
   const sql = db();
   const rows = (await sql`with per as (
       select participant_id,
-        count(*) filter (where lesson_id <> 'final') as lessons,
+        count(*) filter (where lesson_id like 'l%') as lessons,
         max(score) filter (where lesson_id = 'final') as final
       from progress group by participant_id)
     select p.district, p.age_group, count(*)::int as people,
       count(per.participant_id) filter (where per.lessons > 0)::int as started,
       count(per.participant_id) filter (where per.lessons >= ${LESSONS.length})::int as all_lessons,
-      count(per.participant_id) filter (where per.lessons >= ${LESSONS.length} and per.final >= ${FINAL_PASS})::int as certified
+      count(per.participant_id) filter (where per.final >= ${FINAL_PASS})::int as certified
     from participants p left join per on per.participant_id = p.id
     group by 1, 2 order by 1, 2`) as Record<string, unknown>[];
   const lessons = (await sql`select lesson_id, count(*)::int as done,
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
     ["Уроки"],
     ["№", "Урок", "Прошли", "Средний результат теста, %"],
     ...LESSONS.map((l, i) => [i + 1, l.title.ru, (byLesson[l.id]?.done as number) ?? 0, byLesson[l.id]?.avg_pct ?? ""]),
+    ...LEVELS.filter((lv) => EXAMS[lv.id]).map((lv) => ["", `Экзамен: ${lv.title.ru}`, (byLesson[examId(lv.id)]?.done as number) ?? 0, byLesson[examId(lv.id)]?.avg_pct ?? ""]),
     ["", "Итоговый тест", (byLesson.final?.done as number) ?? 0, byLesson.final?.avg_pct ?? ""],
   ]);
 

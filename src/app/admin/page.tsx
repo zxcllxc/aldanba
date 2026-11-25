@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { LESSONS } from "@/content";
+import { LEVELS } from "@/content/levels";
 import { AGES, DISTRICTS } from "@/lib/i18n";
 
 type Row = { key: string; people?: number; certified?: number; done?: number; avg_pct?: number };
@@ -14,7 +15,7 @@ type Stats = {
 
 const dName = Object.fromEntries(DISTRICTS.map((d) => [d.id, d.name.ru]));
 const aName = Object.fromEntries(AGES.map((a) => [a.id, a.name.ru]));
-const lName = Object.fromEntries([...LESSONS.map((l, i) => [l.id, `${i + 1}. ${l.title.ru}`]), ["final", "🎓 Итоговый тест"]]);
+const lName = Object.fromEntries([...LESSONS.map((l, i) => [l.id, `${i + 1}. ${l.title.ru}`]), ["final", "🎓 Итоговый тест"], ...LEVELS.map((lv) => [`exam${lv.id}`, `📝 Экзамен: ${lv.title.ru}`])]);
 const K = "aldanba.admin";
 
 function Bars({ rows, label, value, max }: { rows: Row[]; label: (k: string) => string; value: (r: Row) => number; max?: number }) {

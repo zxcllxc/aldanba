@@ -1,6 +1,10 @@
-// Shared by the browser and scripts/tts.ts: same text -> same mp3 file name.
+// Bump when the voice engine changes (e.g. "eleven|"): new file names, so CDN/browser caches never serve the old voice.
+// "" = original edge-tts files.
+export const AUDIO_VERSION = "";
+
+// Shared by the browser and scripts/tts.mts: same text -> same mp3 file name.
 export function audioKey(lang: string, voice: string, text: string): string {
-  const s = `${lang}|${voice}|${text.trim()}`;
+  const s = `${AUDIO_VERSION}${lang}|${voice}|${text.trim()}`;
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
   for (let i = 0; i < s.length; i++) {

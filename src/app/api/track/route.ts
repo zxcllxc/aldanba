@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { AGE_IDS, DISTRICT_IDS } from "@/lib/i18n";
-import { FINAL_ID, LESSONS, lessonById } from "@/content";
+import { questionCount } from "@/content";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const int = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   }
 
   // total must be exactly the number of questions of that lesson (keeps percentages honest)
-  const expected = lesson === FINAL_ID ? LESSONS.length : typeof lesson === "string" ? lessonById(lesson)?.quiz.length : undefined;
+  const expected = typeof lesson === "string" ? questionCount(lesson) : undefined;
   if (!expected || total !== expected || !int(score, expected))
     return Response.json({ error: "bad result" }, { status: 400 });
 
