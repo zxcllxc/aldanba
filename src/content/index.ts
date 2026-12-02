@@ -23,12 +23,13 @@ export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
 export { EXAMS } from "./exams";
 export const EXAM_PASS = 4; // of 5
 export const examId = (level: number) => `exam${level}`;
-/** Number of questions for any result id (lesson, topic exam or final) — used to validate results. */
-export function questionCount(id: string): number | undefined {
-  if (id === FINAL_ID) return LESSONS.length;
+/** Questions of any result id (lesson, topic exam or final) — the server scores answers against these. */
+export function questionsFor(id: string): Question[] | undefined {
+  if (id === FINAL_ID) return LESSONS.map((l) => l.final);
   const exam = /^exam(\d)$/.exec(id);
-  if (exam) return EXAMS[Number(exam[1])]?.length;
-  return lessonById(id)?.quiz.length;
+  if (exam) return EXAMS[Number(exam[1])];
+  return lessonById(id)?.quiz;
 }
 
 import { EXAMS } from "./exams";
+import type { Question } from "./types";

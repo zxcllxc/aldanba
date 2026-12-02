@@ -7,7 +7,8 @@
     "build": "node scripts/apply-schema.mjs && next build",
     "start": "next start",
     "lint": "eslint",
-    "tts": "tsx --env-file-if-exists=.env.local scripts/tts.mts"
+    "tts": "tsx --env-file-if-exists=.env.local scripts/tts.mts",
+    "check": "tsx scripts/check-content.mts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",

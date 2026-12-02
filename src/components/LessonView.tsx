@@ -8,6 +8,7 @@ import { LEVELS } from "@/content/levels";
 import { Stage } from "./Stage";
 import { Quiz } from "./Quiz";
 import { Owl } from "./Brand";
+import { SyncStatus } from "./SyncStatus";
 import { UI } from "@/lib/i18n";
 import { useVoice } from "@/lib/voice";
 import { getProfile, saveResult } from "@/lib/store";
@@ -22,6 +23,7 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
   const [paused, setPaused] = useState(false);
   const [subs, setSubs] = useState(true);
   const [score, setScore] = useState(0);
+  const [saved, setSaved] = useState(true);
   const voice = useVoice(lang ?? "kk");
 
   const pos = LESSONS.findIndex((l) => l.id === lesson.id);
@@ -59,9 +61,9 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
     setIdx((i) => Math.min(Math.max(i + d, 0), lesson.beats.length - 1));
   };
 
-  const finishQuiz = (s: number) => {
+  const finishQuiz = (s: number, answers: number[]) => {
     setScore(s);
-    saveResult(lesson.id, s, lesson.quiz.length);
+    setSaved(saveResult(lesson.id, s, lesson.quiz.length, answers));
     setPhase("result");
   };
 
@@ -167,6 +169,7 @@ export function LessonView({ lesson }: { lesson: Lesson }) {
         <div className="text-5xl tracking-widest" aria-label={`${score}/${total}`}>
           {Array.from({ length: total }, (_, i) => (i < score ? "⭐" : "☆")).join("")}
         </div>
+        <SyncStatus lesson={lesson.id} lang={lang} saved={saved} />
         <div className="w-full space-y-3">
           {next ? (
             <Link href={`/lesson/${next.id}`} className="block rounded-2xl bg-gold py-4 text-xl font-extrabold shadow">

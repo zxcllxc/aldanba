@@ -18,4 +18,7 @@ create table if not exists progress (
 );
 
 drop index if exists progress_lesson_idx;
+
+-- sha256 of a random secret kept on the device: only that device can write to its profile.
+alter table participants add column if not exists profile_key text;
 create index if not exists participants_created_idx on participants (created_at);

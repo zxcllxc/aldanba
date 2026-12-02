@@ -9,10 +9,10 @@ type Voice = ReturnType<typeof useVoice>;
 
 export function Quiz({
   questions, lang, voice, onDone,
-}: { questions: Question[]; lang: Lang; voice: Voice; onDone: (score: number) => void }) {
+}: { questions: Question[]; lang: Lang; voice: Voice; onDone: (score: number, answers: number[]) => void }) {
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
-  const [score, setScore] = useState(0);
+  const [answers, setAnswers] = useState<number[]>([]);
   const q = questions[i];
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export function Quiz({
   const pick = (k: number) => {
     if (picked !== null) return;
     setPicked(k);
-    if (q.options[k].correct) setScore((s) => s + 1);
+    setAnswers([...answers, k]);
     void voice.say(q.explain[lang]);
   };
 
@@ -33,7 +33,7 @@ export function Quiz({
     if (i + 1 < questions.length) {
       setI(i + 1);
       setPicked(null);
-    } else onDone(score);
+    } else onDone(answers.filter((a, n) => questions[n].options[a].correct).length, answers);
   };
 
   const correct = picked !== null && q.options[picked].correct;

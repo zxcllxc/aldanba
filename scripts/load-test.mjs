@@ -20,9 +20,9 @@ let ok = 0, fail = 0, n = 0;
 async function user() {
   while (Date.now() < end) {
     const id = `00000000-0000-4000-8000-${String(n++).padStart(12, "0")}`;
-    const base = { id, lang: n % 2 ? "kk" : "ru", age: ages[n % 6], district: districts[n % 5] };
+    const base = { id, secret: crypto.randomUUID() + crypto.randomUUID(), lang: n % 2 ? "kk" : "ru", age: ages[n % 6], district: districts[n % 5] };
     // A real visit: register, then finish two lessons.
-    for (const extra of [{}, { lesson: "l01", score: 2, total: 2 }, { lesson: "l02", score: 1, total: 2 }]) {
+    for (const extra of [{}, { lesson: "l01", answers: [0, 0] }, { lesson: "l02", answers: [1, 0] }]) {
       const t = performance.now();
       try {
         const res = await fetch(`${url}/api/track`, {

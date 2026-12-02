@@ -1,14 +1,15 @@
 "use client";
 import type { Lang } from "@/content/types";
 
-export type Profile = { id: string; name: string; lang: Lang; age: string; district: string };
+export type Profile = { id: string; name: string; lang: Lang; age: string; district: string; secret?: string };
 export type Result = { score: number; total: number };
 type Progress = Record<string, Result>;
-type Pending = { lesson?: string; score?: number; total?: number }[];
+type Pending = { lesson?: string; answers?: number[] }[];
 
 const P = "aldanba.profile";
 const R = "aldanba.progress";
 const Q = "aldanba.pending";
+export const SYNC_EVENT = "aldanba-sync";
 
 function read<T>(k: string, fallback: T): T {
   try {
@@ -18,26 +19,33 @@ function read<T>(k: string, fallback: T): T {
     return fallback;
   }
 }
-function write(k: string, v: unknown) {
+/** false when storage is blocked (private mode, full disk): the UI then says the result was not saved. */
+function write(k: string, v: unknown): boolean {
   try {
     localStorage.setItem(k, JSON.stringify(v));
+    return true;
   } catch {
-    /* storage blocked: app still works for this visit */
+    return false;
   }
 }
 
 export const getProfile = () => read<Profile | null>(P, null);
 export const getProgress = () => read<Progress>(R, {});
+export const isPending = (lesson: string) => read<Pending>(Q, []).some((i) => i.lesson === lesson);
+const changed = () => window.dispatchEvent(new Event(SYNC_EVENT));
 
 export function uuid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
-  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
-    (+c ^ (Math.random() * 16) >> (+c / 4)).toString(16),
-  );
+  // Older browsers: still cryptographically random (the value doubles as part of the profile secret).
+  const b = (globalThis.crypto as Crypto).getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 export function saveProfile(p: Profile) {
-  write(P, p);
+  write(P, { ...p, secret: uuid() + uuid() });
   queue({});
 }
 
@@ -46,38 +54,55 @@ export function setLang(lang: Lang) {
   if (p) write(P, { ...p, lang });
 }
 
-export function saveResult(lesson: string, score: number, total: number) {
+/** Saves locally and queues the chosen answers for the server, which computes the official score. */
+export function saveResult(lesson: string, score: number, total: number, answers: number[]): boolean {
   const prog = getProgress();
   const prev = prog[lesson];
   if (!prev || score >= prev.score) prog[lesson] = { score, total };
-  write(R, prog);
-  queue({ lesson, score, total });
+  if (!write(R, prog)) return false;
+  return queue({ lesson, answers });
 }
 
-function queue(item: Pending[number]) {
-  write(Q, [...read<Pending>(Q, []), item]);
+function queue(item: Pending[number]): boolean {
+  if (!write(Q, [...read<Pending>(Q, []), item])) return false;
+  changed();
   void flush();
+  return true;
 }
 
 let flushing = false;
-/** Sends queued events; anything that fails stays queued for the next visit. */
+/** Sends queued events; network/server failures stay queued for the next try. */
 export async function flush() {
-  const p = getProfile();
+  let p = getProfile();
   if (!p || flushing) return;
+  if (!p.secret) {
+    // Profile from before secrets existed: keep the same id; the server lets it claim the profile once.
+    p = { ...p, secret: uuid() + uuid() };
+    if (!write(P, p)) return;
+  }
   flushing = true;
   try {
     let items = read<Pending>(Q, []);
     while (items.length) {
+      const item = items[0];
+      // Results queued by the previous app version carry no answers and cannot be verified: drop them.
+      if (item.lesson && !item.answers) {
+        items = items.slice(1);
+        write(Q, items);
+        continue;
+      }
       const res = await fetch("/api/track", {
         method: "POST",
         headers: { "content-type": "application/json" },
         // name is intentionally NOT sent (personal data stays on the device)
-        body: JSON.stringify({ id: p.id, lang: p.lang, age: p.age, district: p.district, ...items[0] }),
+        body: JSON.stringify({ id: p.id, secret: p.secret, lang: p.lang, age: p.age, district: p.district, ...item }),
         keepalive: true,
       });
-      if (!res.ok && res.status !== 400) break;
+      if (res.status >= 500 || res.status === 429) break; // server busy: retry later
+      // 2xx done; 400/403 can never succeed, so they are dropped instead of blocking the queue
       items = read<Pending>(Q, []).slice(1);
       write(Q, items);
+      changed();
     }
   } catch {
     /* offline: retry later */

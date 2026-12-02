@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { L, Question } from "@/content/types";
 import { Quiz } from "./Quiz";
 import { Owl } from "./Brand";
+import { SyncStatus } from "./SyncStatus";
 import { UI } from "@/lib/i18n";
 import { useVoice } from "@/lib/voice";
 import { getProfile, saveResult, type Profile } from "@/lib/store";
@@ -24,6 +25,7 @@ export function TestView({
   const router = useRouter();
   const [p, setP] = useState<Profile | null>(null);
   const [score, setScore] = useState<number | null>(null);
+  const [saved, setSaved] = useState(true);
   const [round, setRound] = useState(0);
   const voice = useVoice(p?.lang ?? "kk");
 
@@ -48,8 +50,8 @@ export function TestView({
           questions={questions}
           lang={lang}
           voice={voice}
-          onDone={(s) => {
-            saveResult(id, s, questions.length);
+          onDone={(s, answers) => {
+            setSaved(saveResult(id, s, questions.length, answers));
             setScore(s);
           }}
         />
@@ -61,6 +63,7 @@ export function TestView({
     <main className="mx-auto flex w-full max-w-[480px] flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
       <Owl size={130} className="pop" />
       <div className="text-6xl font-extrabold">{score}/{questions.length}</div>
+      <SyncStatus lesson={id} lang={lang} saved={saved} />
       <h1 className="text-2xl font-extrabold">{passed ? passText[lang] : failText[lang]}</h1>
       {passed && onPass ? (
         <Link href={onPass.href} className="w-full rounded-2xl bg-gold py-4 text-xl font-extrabold shadow">{onPass.label[lang]}</Link>
